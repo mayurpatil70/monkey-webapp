@@ -27,17 +27,21 @@ public class ModerationController {
 
     public record Action(String action, String note) {}
 
+    public record Decision(boolean accept) {}
+
     private final ModerationService service;
     private final ModerationStore store;
     private final RateLimiter limiter;
     private final ChatSocket sockets;
+    private final AppealStore appeals;
 
     public ModerationController(ModerationService service, ModerationStore store, RateLimiter limiter,
-                                ChatSocket sockets) {
+                                ChatSocket sockets, AppealStore appeals) {
         this.service = service;
         this.store = store;
         this.limiter = limiter;
         this.sockets = sockets;
+        this.appeals = appeals;
     }
 
     @PostMapping("/api/reports")
@@ -57,6 +61,23 @@ public class ModerationController {
     @GetMapping("/api/admin/reports")
     public List<ModerationStore.ReportRow> open() {
         return store.open();
+    }
+
+    @GetMapping("/api/admin/flagged")
+    public List<ModerationStore.FlagRow> flagged() {
+        return store.flagged();
+    }
+
+    @GetMapping("/api/admin/appeals")
+    public List<AppealStore.Row> appeals() {
+        return appeals.list();
+    }
+
+    @PostMapping("/api/admin/appeals/{id}")
+    public ResponseEntity<Void> decide(@RequestAttribute(AuthFilter.USER) User admin, @PathVariable("id") String appealId,
+                                       @RequestBody Decision in) {
+        service.decideAppeal(admin.id(), id(appealId), in.accept());
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/api/admin/totals")

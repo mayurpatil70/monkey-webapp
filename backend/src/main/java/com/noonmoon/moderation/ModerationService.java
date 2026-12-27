@@ -3,6 +3,7 @@ package com.noonmoon.moderation;
 import com.noonmoon.auth.UserStore;
 import com.noonmoon.common.ApiException;
 import com.noonmoon.config.AppSettings;
+import com.noonmoon.mail.Mailer;
 import com.noonmoon.match.ChatSocket;
 import com.noonmoon.match.MatchStore;
 import java.util.Base64;
@@ -30,14 +31,18 @@ public class ModerationService {
     private final UserStore users;
     private final ChatSocket sockets;
     private final AppSettings settings;
+    private final AppealStore appeals;
+    private final Mailer mailer;
 
     public ModerationService(ModerationStore store, MatchStore matches, UserStore users, ChatSocket sockets,
-                             AppSettings settings) {
+                             AppSettings settings, AppealStore appeals, Mailer mailer) {
         this.store = store;
         this.matches = matches;
         this.users = users;
         this.sockets = sockets;
         this.settings = settings;
+        this.appeals = appeals;
+        this.mailer = mailer;
     }
 
     public void report(UUID me, UUID matchId, boolean automatic, String reason, String details, String snapshot) {
@@ -86,8 +91,27 @@ public class ModerationService {
         }
         store.closeReports(user, "CLEAR".equals(action) ? "DISMISSED" : "ACTIONED");
         store.log(admin, user, action, note == null ? "" : note);
-        if (!"CLEAR".equals(action)) {
+        if ("CLEAR".equals(action)) {
+            appeals.closeFor(user, "ACCEPTED");
+        } else {
             throwOut(user, "BAN".equals(action) ? "banned" : "suspended");
+        }
+    }
+
+    public void decideAppeal(UUID admin, UUID appealId, boolean accept) {
+        AppealStore.Open appeal = appeals.open(appealId)
+                .orElseThrow(() -> new ApiException(409, "That appeal was already decided."));
+        if (accept) {
+            act(admin, appeal.userId(), "CLEAR", "Appeal accepted");
+            mailer.send(appeal.email(), "Your appeal was accepted",
+                    "Hello " + appeal.name() + ",\n\nWe looked at your account again and removed the restriction. "
+                            + "You can log in now.\n\n" + settings.publicUrl + "/login\n");
+        } else {
+            appeals.closeFor(appeal.userId(), "REJECTED");
+            store.log(admin, appeal.userId(), "APPEAL_REJECTED", "");
+            mailer.send(appeal.email(), "Your appeal was not accepted",
+                    "Hello " + appeal.name() + ",\n\nWe looked at your account again and the decision stays the same, "
+                            + "because our rules were broken.\n\n" + settings.publicUrl + "/rules\n");
         }
     }
 

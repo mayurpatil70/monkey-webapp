@@ -18,7 +18,10 @@ public class AuthFilter extends OncePerRequestFilter {
     public static final String COOKIE = "nm_session";
     public static final String USER = "noonmoon.user";
     private static final Set<String> PUBLIC =
-            Set.of("/api/auth/signup", "/api/auth/login", "/api/auth/logout", "/api/public", "/api/health");
+            Set.of("/api/auth/signup", "/api/auth/login", "/api/auth/logout", "/api/auth/verify", "/api/auth/forgot",
+                    "/api/auth/reset", "/api/auth/appeal", "/api/public", "/api/health");
+    /** What an account can't use until its email address is confirmed. */
+    private static final Set<String> NEEDS_EMAIL = Set.of("/ws", "/api/ice");
     private static final int MAX_BODY = 600_000;
 
     private final UserStore users;
@@ -75,6 +78,10 @@ public class AuthFilter extends OncePerRequestFilter {
             fail(res, 401, "Please log in.");
             return;
         }
+        if (user != null && settings.verifyEmail && !user.emailVerified() && NEEDS_EMAIL.contains(path)) {
+            fail(res, 403, "Confirm your email address first.");
+            return;
+        }
         if (path.startsWith("/api/admin/") && !user.isAdmin()) {
             fail(res, 403, "Moderators only.");
             return;
@@ -83,9 +90,13 @@ public class AuthFilter extends OncePerRequestFilter {
     }
 
     public static String token(HttpServletRequest req) {
+        return cookie(req, COOKIE);
+    }
+
+    static String cookie(HttpServletRequest req, String name) {
         if (req.getCookies() != null) {
             for (Cookie c : req.getCookies()) {
-                if (COOKIE.equals(c.getName()) && !c.getValue().isEmpty()) {
+                if (name.equals(c.getName()) && !c.getValue().isEmpty()) {
                     return c.getValue();
                 }
             }

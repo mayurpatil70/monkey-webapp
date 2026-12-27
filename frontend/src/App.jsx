@@ -4,6 +4,7 @@ import Layout from './Layout.jsx';
 import Home from './pages/Home.jsx';
 import Join from './pages/Join.jsx';
 import Login from './pages/Login.jsx';
+import { Appeal, Forgot, Reset, Verify } from './pages/EmailLinks.jsx';
 import Page from './pages/Page.jsx';
 import { Guide, Guides } from './pages/Guides.jsx';
 
@@ -26,6 +27,10 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/join" element={<Join />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/verify" element={<Verify />} />
+          <Route path="/forgot" element={<Forgot />} />
+          <Route path="/reset" element={<Reset />} />
+          <Route path="/appeal" element={<Appeal />} />
           <Route path="/account" element={<Account />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/guides" element={<Guides />} />

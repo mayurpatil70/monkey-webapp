@@ -20,7 +20,7 @@ for db in fresh prepared; do
   for _ in $(seq 60); do curl -sf $U/api/health > /dev/null && break; sleep 1; done
   curl -sf $U/api/health > /dev/null || { cat "app-$db.log"; exit 1; }
 
-  for page in / /chat /guides/spot-a-scam; do
+  for page in / /chat /guides/spot-a-scam /verify /reset /appeal; do
     expect "page $page" "200 text/html" "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' $U$page | cut -d';' -f1)"
   done
   expect "needs login" 401 "$(curl -s -o /dev/null -w '%{http_code}' $U/api/me)"
@@ -33,6 +33,13 @@ for db in fresh prepared; do
   expect "bad request" 400 "$(post $U /api/auth/signup '{oops')"
   expect "me" '{"displayName":"Ci"' "$(curl -s -b jar $U/api/me | cut -d, -f1)"
   expect "ice" 200 "$(curl -s -o /dev/null -w '%{http_code}' -b jar $U/api/ice)"
+  expect "database is on version 2" 2 "$(sql -d $db -Atc 'SELECT max(version::int) FROM flyway_schema_history WHERE success')"
+  expect "password reset request" 204 "$(post $U /api/auth/forgot '{"email":"ci@example.com"}')"
+  # On localhost without an email service, the link is written to the log.
+  token=$(grep -oE '/reset#[A-Za-z0-9_-]+' "app-$db.log" | tail -1 | cut -d'#' -f2)
+  expect "password reset" 204 "$(post $U /api/auth/reset "{\"token\":\"$token\",\"password\":\"another-password\"}")"
+  expect "old session ended" 401 "$(curl -s -o /dev/null -w '%{http_code}' -b jar $U/api/me)"
+  expect "log in again" 200 "$(post $U /api/auth/login '{"email":"ci@example.com","password":"another-password"}')"
   # curl keeps an accepted WebSocket open until its time limit, so its exit code is ignored
   expect "live connection" 101 "$(curl -s -o /dev/null -m 3 -w '%{http_code}' -b jar -H "Origin: $U" -H 'Connection: Upgrade' \
     -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' $U/ws || true)"

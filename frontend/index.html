@@ -3,7 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta name="theme-color" content="#14183a" />
+    <meta name="theme-color" content="#ffffff" />
+    <script>
+      // Runs before anything is drawn, so the page never flashes the wrong theme.
+      (function () {
+        var t;
+        try { t = localStorage.getItem('nm_theme'); } catch (e) {}
+        if (t !== 'dark' && t !== 'light') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = t;
+        if (t === 'dark') document.querySelector('meta[name=theme-color]').content = '#000000';
+      })();
+    </script>
     <meta name="rating" content="adult" />
     <meta name="description" content="NoonMoon is a video chat for adults. Meet one person at a time from somewhere else in the world, and see what time it is where they are." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />

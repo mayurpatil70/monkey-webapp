@@ -31,8 +31,8 @@ import tools.jackson.databind.json.JsonMapper;
  * The live connection to each browser. It pairs people, passes along the messages two browsers
  * need to start a direct video call, and carries text chat. Video and audio never pass through here.
  *
- * From browser: find, next, leave, signal, chat, ping
- * To browser:   waiting, matched, signal, chat, peerLeft, pong, slowDown, error, closed
+ * From browser: find, next, leave, signal, chat, typing, seen, ping
+ * To browser:   waiting, matched, signal, chat, delivered, typing, seen, peerLeft, pong, slowDown, error, closed
  */
 @Component
 public class ChatSocket extends TextWebSocketHandler {
@@ -127,6 +127,8 @@ public class ChatSocket extends TextWebSocketHandler {
                 case "leave" -> release(me);
                 case "signal" -> signal(me, in);
                 case "chat" -> chat(me, in);
+                case "typing" -> passOn(me, in, Map.of("type", "typing"));
+                case "seen" -> passOn(me, in, Map.of("type", "seen", "id", messageId(in)));
                 case "ping" -> send(me, Map.of("type", "pong", "online", online()));
                 default -> { }
             }
@@ -216,7 +218,24 @@ public class ChatSocket extends TextWebSocketHandler {
         if (peer == null || text.isEmpty() || !limiter.allow("chat:" + me.user.id(), 15, 10)) {
             return;
         }
-        send(peer, Map.of("type", "chat", "text", text.length() > MAX_CHAT ? text.substring(0, MAX_CHAT) : text));
+        send(peer, Map.of("type", "chat", "id", messageId(in),
+                "text", text.length() > MAX_CHAT ? text.substring(0, MAX_CHAT) : text));
+        if (peer.session.isOpen()) {
+            send(me, Map.of("type", "delivered", "id", messageId(in)));
+        }
+    }
+
+    private void passOn(Client me, JsonNode in, Map<String, ?> message) {
+        Client peer = peerIn(me, in.path("matchId").asString(""));
+        if (peer != null) {
+            send(peer, message);
+        }
+    }
+
+    /** Made by the sender's browser, so both sides can talk about the same message. */
+    private static String messageId(JsonNode in) {
+        String id = in.path("id").asString("");
+        return id.length() > 40 ? id.substring(0, 40) : id;
     }
 
     /** The other person, but only if the message is about the call that is running now. */

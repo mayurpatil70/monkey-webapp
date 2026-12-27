@@ -15,12 +15,14 @@ export class CallEngine {
     this.listeners = new Set();
     this.state = {
       phase: 'idle', peer: null, remote: null, messages: [], online: null, notice: '', closedReason: '', linked: false,
+      peerTyping: false,
     };
     this.search = { interests: [], country: '' };
     this.wanting = false;
     this.disposed = false;
     this.retry = 0;
     this.openSocket();
+    document.addEventListener('visibilitychange', this.markSeen);
     this.pinger = setInterval(() => this.send({ type: 'ping' }), 25_000);
   }
 
@@ -61,9 +63,27 @@ export class CallEngine {
   say(text) {
     const clean = text.trim().slice(0, 500);
     if (!clean || !this.state.peer) return;
-    this.send({ type: 'chat', matchId: this.state.peer.matchId, text: clean });
-    this.addMessage('me', clean);
+    const id = crypto.randomUUID();
+    this.send({ type: 'chat', matchId: this.state.peer.matchId, id, text: clean });
+    this.addMessage({ id, from: 'me', text: clean, status: 'sent' });
+    this.typingSentAt = 0;
   }
+
+  /** Tells the other person we are writing, at most every two seconds. */
+  typing() {
+    if (!this.state.peer || Date.now() - (this.typingSentAt ?? 0) < 2000) return;
+    this.typingSentAt = Date.now();
+    this.send({ type: 'typing', matchId: this.state.peer.matchId });
+  }
+
+  /** Marks the newest message from the other person as seen, only while this page is visible. */
+  markSeen = () => {
+    if (document.hidden || !this.state.peer) return;
+    const newest = this.state.messages.findLast((m) => m.from === 'them');
+    if (!newest || newest.id === this.seenId) return;
+    this.seenId = newest.id;
+    this.send({ type: 'seen', matchId: this.state.peer.matchId, id: newest.id });
+  };
 
   setTrack(kind, on) {
     this.stream.getTracks().filter((t) => t.kind === kind).forEach((t) => (t.enabled = on));
@@ -100,6 +120,7 @@ export class CallEngine {
     this.endPeer();
     this.disposed = true;
     clearInterval(this.pinger);
+    document.removeEventListener('visibilitychange', this.markSeen);
     clearTimeout(this.reconnectTimer);
     clearTimeout(this.searchTimer);
     this.ws?.close();
@@ -183,7 +204,23 @@ export class CallEngine {
         if (m.matchId === this.state.peer?.matchId) this.signal(m.data);
         break;
       case 'chat':
-        this.addMessage('them', m.text);
+        this.set({ peerTyping: false });
+        this.addMessage({ id: m.id || crypto.randomUUID(), from: 'them', text: m.text });
+        this.markSeen();
+        break;
+      case 'delivered':
+        this.updateMine((x) => (x.id === m.id && x.status === 'sent' ? 'delivered' : x.status));
+        break;
+      case 'seen': {
+        // Seeing one message means the earlier ones were seen too.
+        const upTo = this.state.messages.findIndex((x) => x.id === m.id);
+        this.updateMine((x, i) => (i <= upTo ? 'seen' : x.status));
+        break;
+      }
+      case 'typing':
+        this.set({ peerTyping: true });
+        clearTimeout(this.typingTimer);
+        this.typingTimer = setTimeout(() => this.set({ peerTyping: false }), 3500);
         break;
       case 'peerLeft':
         this.endPeer();
@@ -310,10 +347,15 @@ export class CallEngine {
       pc.ontrack = pc.onicecandidate = pc.onconnectionstatechange = null;
       pc.close();
     }
-    if (this.state.remote) this.set({ remote: null });
+    clearTimeout(this.typingTimer);
+    if (this.state.remote || this.state.peerTyping) this.set({ remote: null, peerTyping: false });
   }
 
-  addMessage(from, text) {
-    this.set({ messages: [...this.state.messages, { id: crypto.randomUUID(), from, text }].slice(-100) });
+  addMessage(message) {
+    this.set({ messages: [...this.state.messages, { ...message, at: Date.now() }].slice(-100) });
+  }
+
+  updateMine(statusOf) {
+    this.set({ messages: this.state.messages.map((x, i) => (x.from === 'me' ? { ...x, status: statusOf(x, i) } : x)) });
   }
 }

@@ -22,4 +22,5 @@ RUN useradd --system app
 USER app
 COPY --from=server /app/target/noonmoon.jar /noonmoon.jar
 EXPOSE 8080
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=70", "-jar", "/noonmoon.jar"]
+# Sized for a 512 MB server, the smallest that hosts usually offer.
+ENTRYPOINT ["java", "-XX:+UseSerialGC", "-XX:MaxRAMPercentage=45", "-Xss512k", "-jar", "/noonmoon.jar"]

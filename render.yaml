@@ -1,0 +1,21 @@
+# Render reads this file and sets everything up. It asks only for DATABASE_URL.
+# The one service runs the website and the server together, at one address.
+services:
+  - type: web
+    name: noonmoon
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    region: singapore
+    plan: free
+    # One copy only: the waiting queue is kept in memory.
+    numInstances: 1
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SECURE_COOKIE
+        value: "true"
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP
+      - key: BLOCKED_COUNTRIES
+        value: GB

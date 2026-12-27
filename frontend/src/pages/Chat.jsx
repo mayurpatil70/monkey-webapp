@@ -7,6 +7,7 @@ import { countries, countryName } from '../countries.js';
 import { Logo } from '../Layout.jsx';
 import SkyStrip from '../SkyStrip.jsx';
 import { site, waitingSponsor } from '../site.js';
+import { CheckEmail } from './EmailLinks.jsx';
 import Report from './Report.jsx';
 
 /** Step 1: log in. Step 2: camera and mic permission. Step 3: the call screen. */
@@ -24,6 +25,7 @@ export default function Chat() {
 
   if (error) return <Shell><section className="card"><h1>{site.name} isn't available</h1><p>{error}</p></section></Shell>;
   if (!me) return <Shell><p className="loading">Loading…</p></Shell>;
+  if (me.mustConfirmEmail) return <Shell><CheckEmail email={me.email} /></Shell>;
   if (!stream) return <Shell><Permission onReady={setStream} /></Shell>;
   return <Call me={me} stream={stream} />;
 }
@@ -98,8 +100,8 @@ function Call({ me, stream }) {
 
 const CLOSED = {
   replaced: ['Open in another tab', 'You started a call in another tab or on another device. Only one can be active.'],
-  suspended: ['Your account is paused', `Several people reported it. A moderator will review it. To appeal, write to ${site.supportEmail}.`],
-  banned: ['Your account is banned', `A moderator found that the rules were broken. To appeal, write to ${site.supportEmail}.`],
+  suspended: ['Your account is paused', 'Several people reported it. A moderator will review it.'],
+  banned: ['Your account is banned', 'A moderator found that the rules were broken.'],
   deleted: ['Your account was deleted', 'You have been logged out.'],
   loggedOut: ['You were logged out', 'Log in again to continue.'],
   country: ['Not available here', 'This service is not available in your country yet.'],
@@ -183,7 +185,9 @@ function CallScreen({ me, engine, stream }) {
     const [title, text] = CLOSED[call.closedReason] ?? CLOSED.loggedOut;
     return <Shell><section className="card"><h1>{title}</h1><p>{text}</p>{call.closedReason === 'replaced'
       ? <button className="btn" onClick={() => window.location.reload()}>Use it here</button>
-      : <a className="btn" href="/login">Go to log in</a>}</section></Shell>;
+      : ['suspended', 'banned'].includes(call.closedReason)
+        ? <a className="btn" href="/appeal">Send an appeal</a>
+        : <a className="btn" href="/login">Go to log in</a>}</section></Shell>;
   }
 
   return (

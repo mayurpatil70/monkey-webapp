@@ -27,6 +27,15 @@ app:
   blocked-countries: ${BLOCKED_COUNTRIES:}
   support-email: ${SUPPORT_EMAIL:support@example.com}
   retention-days: ${RETENTION_DAYS:180}
+  mail:
+    # From resend.com. Without it no email is sent, and email verification is off.
+    resend-api-key: ${RESEND_API_KEY:}
+    from: ${MAIL_FROM:}
+    # Empty = on when the key above is set.
+    require-verification: ${REQUIRE_EMAIL_VERIFICATION:}
+  turnstile:
+    site-key: ${TURNSTILE_SITE_KEY:}
+    secret: ${TURNSTILE_SECRET:}
   turn:
     key-id: ${CLOUDFLARE_TURN_KEY_ID:}
     api-token: ${CLOUDFLARE_TURN_API_TOKEN:}

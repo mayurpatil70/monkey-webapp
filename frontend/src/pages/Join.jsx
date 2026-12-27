@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api.js';
+import BotCheck from '../BotCheck.jsx';
 import { countries } from '../countries.js';
 import { site } from '../site.js';
 
@@ -13,7 +14,14 @@ export default function Join() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [tooYoung, setTooYoung] = useState(remembered);
-  useEffect(() => { document.title = `Join ${site.name}`; }, []);
+  // null = still asking the server, '' = no bot check is set up
+  const [botKey, setBotKey] = useState(null);
+  const [botToken, setBotToken] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    document.title = `Join ${site.name}`;
+    api('GET', '/api/public').then((d) => setBotKey(d.botCheckKey)).catch((e) => setError(e.message));
+  }, []);
 
   async function submit(e) {
     e.preventDefault();
@@ -24,11 +32,12 @@ export default function Join() {
       await api('POST', '/api/auth/signup', {
         email: f.get('email'), password: f.get('password'), displayName: f.get('name'),
         birthDate: f.get('born'), country: f.get('country'),
-        interests: f.get('interests').split(','), acceptRules: f.get('rules') === 'on',
+        interests: f.get('interests').split(','), acceptRules: f.get('rules') === 'on', botToken,
       });
       window.location.href = '/chat';
     } catch (err) {
       setBusy(false);
+      setAttempt((n) => n + 1);
       if (err.status === 403 && /18/.test(err.message)) {
         try { localStorage.setItem(AGE_FLAG, '1'); } catch { /* private mode */ }
         setTooYoung(true);
@@ -55,8 +64,9 @@ export default function Join() {
       <label>Country<select name="country" required defaultValue=""><option value="" disabled>Choose</option>{countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
       <label>Things you like (optional)<input name="interests" maxLength={130} placeholder="music, cricket, cooking" /><small>Up to 5, with commas</small></label>
       <label className="check"><input name="rules" type="checkbox" required /><span>I'm 18 or older and I accept the <Link to="/rules" target="_blank">rules</Link>, <Link to="/terms" target="_blank">terms</Link> and <Link to="/privacy" target="_blank">privacy policy</Link>.</span></label>
+      {botKey && <BotCheck siteKey={botKey} attempt={attempt} onToken={setBotToken} onProblem={setError} />}
       {error && <p className="error" role="alert">{error}</p>}
-      <button className="btn" disabled={busy}>{busy ? 'Creating account…' : 'Create account'}</button>
+      <button className="btn" disabled={busy || botKey === null || (botKey && !botToken)}>{busy ? 'Creating account…' : 'Create account'}</button>
       <p>Already have one? <Link to="/login">Log in</Link></p>
     </form>
   );

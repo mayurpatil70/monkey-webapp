@@ -20,13 +20,13 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
@@ -34,12 +34,14 @@ jobs:
       - name: Build the website
         working-directory: frontend
         run: |
-          npm ci
-          npm run build
+          bash ../.github/scripts/report.sh npm ci
+          bash ../.github/scripts/report.sh npm run build
           mkdir -p ../backend/src/main/resources/static
           cp -r dist/. ../backend/src/main/resources/static/
       - name: Build and test the server
         working-directory: backend
-        run: mvn -B -ntp package
+        run: bash ../.github/scripts/report.sh sh -c 'mvn -B -ntp package || { sleep 15; mvn -B -ntp -U package; }'
+      - name: Build the Docker image
+        run: bash .github/scripts/report.sh docker build --progress=plain -t noonmoon .
       - name: Start the real application and check it
         run: bash .github/scripts/smoke.sh

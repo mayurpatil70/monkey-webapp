@@ -18,7 +18,8 @@ app:
   # Paste the connection string exactly as Neon shows it (postgresql://user:pass@host/db?...).
   database-url: ${DATABASE_URL:postgresql://postgres:postgres@localhost:5432/noonmoon}
   # Every address the site is opened from, comma separated. Anything else is refused.
-  origins: ${APP_ORIGINS:http://localhost:5173,http://localhost:8080}
+  # On Render, the address Render gives the service is used until APP_ORIGINS is set.
+  origins: ${APP_ORIGINS:${RENDER_EXTERNAL_URL:http://localhost:5173,http://localhost:8080}}
   # Must be true on https (production). False only for http://localhost.
   secure-cookie: ${SECURE_COOKIE:false}
   # Header holding the visitor's real IP, if your host sits behind Cloudflare: CF-Connecting-IP

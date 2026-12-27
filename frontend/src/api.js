@@ -24,6 +24,9 @@ export async function api(method, path, body) {
   } catch {
     /* the server sent something that is not JSON */
   }
+  if (!res.ok && !data && [404, 405].includes(res.status)) {
+    throw new ApiError(res.status, "This page isn't connected to its server. The site is still being set up.");
+  }
   if (!res.ok) throw new ApiError(res.status, data?.error || 'Something went wrong on our side. Try again.');
   return data;
 }

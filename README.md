@@ -29,14 +29,21 @@ Browsers allow the camera only on `localhost` or `https`. To test on a phone, de
 
 ## Put it online
 
-Use a host that runs Docker containers all the time, such as Render, Railway, Fly.io or a VPS. Vercel can't
-run this server, because calls need a connection that stays open.
+The quickest way is Render, using the `render.yaml` in this folder:
 
-1. Push this folder to a private GitHub repository.
-2. Create a web service from it. The host finds the `Dockerfile`.
-3. Add the values from `.env.example`. The health check address is `/api/health`.
-4. Run **one** copy of the server. The waiting queue is in memory, so two copies would split your users.
-5. Connect your domain, then set `APP_ORIGINS` to exactly that address.
+1. Open https://render.com/deploy?repo=https://github.com/mayurpatil70/monkey-webapp and log in.
+2. Paste your Neon connection string as `DATABASE_URL`, then press Apply.
+3. Open the `onrender.com` address it gives you. The website and the server both run there.
+
+The free plan sleeps after 15 quiet minutes and is slow to wake. Use a paid plan before inviting people.
+
+Vercel alone is not enough. It can show the pages, but the waiting queue lives in one server's memory and calls need
+a connection that stays open. Any other host that runs a Docker container all the time also works:
+
+1. Create a web service from this repository. The host finds the `Dockerfile`.
+2. Add the values from `.env.example`. The health check address is `/api/health`.
+3. Run **one** copy of the server. The waiting queue is in memory, so two copies would split your users.
+4. Connect your domain, then set `APP_ORIGINS` to exactly that address.
 
 ## Make yourself a moderator
 

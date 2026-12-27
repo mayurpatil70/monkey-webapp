@@ -44,6 +44,10 @@ public class AppSettings {
         turnApiToken = env.getProperty("app.turn.api-token", "").trim();
         relayOnly = env.getProperty("app.turn.relay-only", Boolean.class, false);
         publicUrl = origins.get(0);
+        if (!isLocal() && databaseUrl.contains("@localhost")) {
+            throw new IllegalStateException("DATABASE_URL is not set. Copy the connection string from Neon"
+                    + " (console.neon.tech, Connect) into this server's environment settings.");
+        }
         resendApiKey = env.getProperty("app.mail.resend-api-key", "").trim();
         mailFrom = env.getProperty("app.mail.from", "").trim();
         mailApiUrl = env.getProperty("app.mail.api-url", "https://api.resend.com/emails");

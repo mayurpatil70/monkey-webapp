@@ -1,16 +1,24 @@
 import { Link, Outlet } from 'react-router';
+import Icon from './Icon.jsx';
 import { site } from './site.js';
+import { useTheme } from './theme.js';
 
 export function Logo() {
   return (
     <span className="logo">
       <svg viewBox="0 0 40 40" width="28" height="28" aria-hidden="true">
-        <path d="M20 2a18 18 0 0 0 0 36z" fill="#ffc933" />
-        <path d="M20 2a18 18 0 0 1 0 36z" fill="#8d86e0" />
+        <path d="M20 2a18 18 0 0 0 0 36z" fill="#ffd60a" />
+        <path d="M20 2a18 18 0 0 1 0 36z" fill="currentColor" />
       </svg>
       {site.name}
     </span>
   );
+}
+
+export function ThemeToggle() {
+  const [theme, toggle] = useTheme();
+  const label = theme === 'dark' ? 'Use the light theme' : 'Use the dark theme';
+  return <button type="button" className="round" onClick={toggle} aria-label={label} title={label}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>;
 }
 
 /**
@@ -21,12 +29,13 @@ export default function Layout() {
   return (
     <div className="shell">
       <a className="skip" href="#main">Skip to content</a>
-      <header className="top">
+      <header className="top glass">
         <Link to="/" aria-label={`${site.name} home`}><Logo /></Link>
         <nav>
           <Link className="wide" to="/guides">Guides</Link>
           <Link className="wide" to="/safety">Safety</Link>
-          <Link to="/login">Log in</Link>
+          <ThemeToggle />
+          <Link className="login" to="/login">Log in</Link>
           <a className="btn small" href="/chat">Start</a>
         </nav>
       </header>

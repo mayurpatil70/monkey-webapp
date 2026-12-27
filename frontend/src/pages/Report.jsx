@@ -10,7 +10,7 @@ const REASONS = [
   ['OTHER', 'Something else'],
 ];
 
-export default function Report({ about, picture, onClose, onSent }) {
+export default function Report({ about, picture, onClose, onSent, onBlocked }) {
   const box = useRef(null);
   const [reason, setReason] = useState('');
   const [details, setDetails] = useState('');
@@ -36,10 +36,23 @@ export default function Report({ about, picture, onClose, onSent }) {
     }
   }
 
+  async function blockOnly() {
+    setBusy(true);
+    setError('');
+    try {
+      await api('POST', '/api/blocks', { matchId: about.matchId });
+      onBlocked();
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  }
+
   return (
     <dialog ref={box} onClose={onClose} aria-labelledby="report-title">
       <form onSubmit={send}>
         <h2 id="report-title">Report {about.name}</h2>
+        <p>This ends the call, and you won't meet again.</p>
         <fieldset>
           <legend>What happened?</legend>
           {REASONS.map(([value, label]) => (
@@ -52,7 +65,8 @@ export default function Report({ about, picture, onClose, onSent }) {
         {error && <p className="error" role="alert">{error}</p>}
         <div className="row">
           <button className="btn bad" disabled={busy}>{busy ? 'Sending…' : 'Send report'}</button>
-          <button type="button" className="btn quiet" onClick={() => box.current.close()}>Cancel</button>
+          <button type="button" className="btn quiet" disabled={busy} onClick={blockOnly}>Only block</button>
+          <button type="button" className="btn plain" onClick={() => box.current.close()}>Cancel</button>
         </div>
       </form>
     </dialog>

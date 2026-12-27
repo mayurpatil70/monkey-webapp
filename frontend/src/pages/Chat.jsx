@@ -4,8 +4,9 @@ import { CallEngine } from '../call/engine.js';
 import { watch } from '../call/guard.js';
 import { alreadyAllowed, askForCamera, helpFor } from '../call/media.js';
 import { countries, countryName } from '../countries.js';
-import { Logo } from '../Layout.jsx';
-import SkyStrip from '../SkyStrip.jsx';
+import Icon from '../Icon.jsx';
+import { Logo, ThemeToggle } from '../Layout.jsx';
+import { PersonBar } from '../LocalTime.jsx';
 import { site, waitingSponsor } from '../site.js';
 import { CheckEmail } from './EmailLinks.jsx';
 import Report from './Report.jsx';
@@ -33,7 +34,7 @@ export default function Chat() {
 function Shell({ children }) {
   return (
     <div className="shell">
-      <header className="top"><a href="/" aria-label={`${site.name} home`}><Logo /></a><nav><a href="/account">Account</a></nav></header>
+      <header className="top glass"><a href="/" aria-label={`${site.name} home`}><Logo /></a><nav><ThemeToggle /><a href="/account">Account</a></nav></header>
       <main>{children}</main>
     </div>
   );
@@ -107,6 +108,24 @@ const CLOSED = {
   country: ['Not available here', 'This service is not available in your country yet.'],
 };
 
+/** Keeps the call screen above the on-screen keyboard on iPhones. */
+function useVisibleHeight() {
+  useEffect(() => {
+    const v = window.visualViewport;
+    if (!v) return undefined;
+    const fit = () => {
+      document.documentElement.style.setProperty('--visible', `${v.height}px`);
+      window.scrollTo(0, 0);
+    };
+    fit();
+    v.addEventListener('resize', fit);
+    return () => {
+      v.removeEventListener('resize', fit);
+      document.documentElement.style.removeProperty('--visible');
+    };
+  }, []);
+}
+
 function CallScreen({ me, engine, stream }) {
   const call = useSyncExternalStore(engine.subscribe, engine.snapshot);
   const { phase, peer } = call;
@@ -122,7 +141,13 @@ function CallScreen({ me, engine, stream }) {
   const remoteVideo = useRef(null);
   const running = phase !== 'idle' && phase !== 'closed';
   const blurred = blurFirst && phase === 'live' && shownFor !== peer?.matchId;
-  const myOffset = -new Date().getTimezoneOffset();
+  const [showHint, setShowHint] = useState(() => matchMedia('(pointer: coarse)').matches && !seenHint());
+  const swipe = useSwipeUp(() => {
+    setShowHint(false);
+    try { localStorage.setItem(HINT, '1'); } catch { /* storage is off */ }
+    engine.next();
+  });
+  useVisibleHeight();
 
   useEffect(() => { if (peer) setLast(peer); }, [peer]);
   useEffect(() => {
@@ -174,11 +199,12 @@ function CallScreen({ me, engine, stream }) {
     setReport({ about, picture });
   }
 
-  async function block() {
-    try {
-      await api('POST', '/api/blocks', { matchId: peer.matchId });
-      engine.drop(`${peer.name} is blocked. You won't meet again.`);
-    } catch (e) { setToast(e.message); }
+  function finishReport(message) {
+    const live = report.about.matchId === engine.snapshot().peer?.matchId;
+    setReport(null);
+    setLast(null);
+    if (live) engine.drop(`${message} Finding someone else.`);
+    else setToast(message);
   }
 
   if (phase === 'closed') {
@@ -190,77 +216,112 @@ function CallScreen({ me, engine, stream }) {
         : <a className="btn" href="/login">Go to log in</a>}</section></Shell>;
   }
 
+  const finding = phase === 'waiting' || phase === 'left';
   return (
     <div className={`stage ${running ? 'running' : 'setup'}`}>
-      <header className="stage-top">
-        <a href="/" aria-label={`${site.name} home`}><Logo /></a>
-        <span className="status" role="status">{call.notice || toast}</span>
-        <a href="/account">Account</a>
-      </header>
-
-      <div className="tiles">
-        <section className="tile them" aria-label="The other person">
-          {peer
-            ? <SkyStrip who={peer.name} place={countryName(peer.country)} utcOffset={peer.utcOffset} />
-            : <div className="sky empty" />}
-          <div className="view">
-            {peer && <Video key={peer.matchId} stream={call.remote} videoRef={remoteVideo} className={blurred ? 'blurred' : ''} />}
+      <div className="screen">
+        {peer && (
+          <section className="them" aria-label="The other person" {...swipe}>
+            <Video key={peer.matchId} stream={call.remote} videoRef={remoteVideo} className={blurred ? 'blurred' : ''} />
             {blurred && (
               <button className="reveal" onClick={() => setShownFor(peer.matchId)}>
                 <b>Meet {peer.name}</b>
                 <span>{peer.shared.length ? `You both like ${peer.shared.join(' and ')}.` : 'You can hear each other already.'}</span>
-                <span className="btn small">Show video</span>
+                <span className="btn">Show video</span>
               </button>
             )}
             {phase === 'connecting' && <p className="center">Connecting to {peer.name}…</p>}
-            {phase === 'left' && <p className="center">{call.notice ? '' : `${last?.name ?? 'They'} left. `}Finding someone else…</p>}
-            {phase === 'waiting' && <Waiting online={call.online} search={search} />}
-            {phase === 'idle' && (
-              <Setup search={search} setSearch={setSearch} blurFirst={blurFirst} setBlurFirst={setBlurFirst}
-                ready={call.linked} onStart={() => engine.start(search)} />
-            )}
-          </div>
+          </section>
+        )}
+        <section className={`you ${peer ? 'corner' : 'full'} ${finding ? 'dimmed' : ''}`} aria-label="You">
+          <Video stream={stream} muted className="mirror" />
+          {!cam && <p className="cam-off">{peer ? 'Off' : 'Your camera is off'}</p>}
         </section>
-
-        <section className="tile you" aria-label="You">
-          <SkyStrip who="You" place={countryName(me.country)} utcOffset={myOffset} />
-          <div className="view">
-            <Video stream={stream} muted className="mirror" />
-            {!cam && <p className="center">Your camera is off</p>}
-          </div>
-        </section>
+        {finding && (
+          <Waiting online={call.online} search={search}
+            left={phase === 'left' && !call.notice ? `${last?.name ?? 'They'} left. Finding someone else…` : ''} />
+        )}
       </div>
 
-      {running && <TextChat key={peer?.matchId ?? 'none'} engine={engine} messages={call.messages} peer={peer} />}
+      <header className="call-top">
+        {peer
+          ? <PersonBar name={peer.name} place={countryName(peer.country)} utcOffset={peer.utcOffset} />
+          : <a className="home glass" href="/" aria-label={`${site.name} home`}><Logo /></a>}
+        <span className="grow" />
+        {!running && <><span className="glass bubble"><ThemeToggle /></span><a className="glass bubble round" href="/account" aria-label="Account" title="Account"><Icon name="user" /></a></>}
+        {(peer || last) && <button className="glass bubble round alarm" onClick={openReport} aria-label="Report" title={`Report or block ${(peer ?? last).name}`}><Icon name="flag" /></button>}
+      </header>
+      <p className="status" role="status">{(call.notice || toast) && <span className="glass">{call.notice || toast}</span>}</p>
+
+      {phase === 'idle' && (
+        <Setup search={search} setSearch={setSearch} blurFirst={blurFirst} setBlurFirst={setBlurFirst}
+          ready={call.linked} onStart={() => engine.start(search)} />
+      )}
+
+      {running && <TextChat key={peer?.matchId ?? 'none'} engine={engine} messages={call.messages} peer={peer} typing={call.peerTyping} />}
 
       <div className="controls">
-        <button onClick={() => toggle('audio')} aria-pressed={!mic}><Icon name={mic ? 'mic' : 'micOff'} />{mic ? 'Mute' : 'Unmute'}</button>
-        <button onClick={() => toggle('video')} aria-pressed={!cam}><Icon name={cam ? 'cam' : 'camOff'} />{cam ? 'Camera off' : 'Camera on'}</button>
-        {canFlip && <button onClick={() => engine.flipCamera().catch(() => setToast("The other camera didn't start."))}><Icon name="flip" />Flip</button>}
-        {running && <button className="next" onClick={() => engine.next()}><Icon name="next" />Next</button>}
-        {running && <button onClick={() => engine.stop()}><Icon name="stop" />Stop</button>}
-        {peer && <button onClick={block}><Icon name="block" />Block</button>}
-        {(peer || last) && <button className="alarm" onClick={openReport}><Icon name="flag" />Report</button>}
+        {peer && showHint && <p className="hint">Swipe up for someone new</p>}
+        <Control icon={mic ? 'mic' : 'micOff'} label={mic ? 'Mute' : 'Unmute'} pressed={!mic} onClick={() => toggle('audio')} />
+        <Control icon={cam ? 'cam' : 'camOff'} label={cam ? 'Camera off' : 'Camera on'} pressed={!cam} onClick={() => toggle('video')} />
+        {canFlip && <Control icon="flip" label="Flip camera" onClick={() => engine.flipCamera().catch(() => setToast("The other camera didn't start."))} />}
+        {running && <Control icon="close" label="Stop" className="stop" onClick={() => engine.stop()} />}
+        {running && <button className="next" onClick={() => engine.next()}>Next<Icon name="next" /></button>}
       </div>
 
       {report && (
-        <Report {...report} onClose={() => setReport(null)} onSent={() => {
-          const live = report.about.matchId === engine.snapshot().peer?.matchId;
-          setReport(null);
-          setLast(null);
-          if (live) engine.drop('Report sent. You won’t meet again. Finding someone else.');
-          else setToast('Report sent. You won’t meet again.');
-        }} />
+        <Report {...report} onClose={() => setReport(null)}
+          onSent={() => finishReport('Report sent. You won’t meet again.')}
+          onBlocked={() => finishReport(`${report.about.name} is blocked. You won’t meet again.`)} />
       )}
     </div>
   );
+}
+
+function Control({ icon, label, pressed, className = '', onClick }) {
+  return (
+    <button className={`glass round ${className}`} aria-label={label} title={label} aria-pressed={pressed} onClick={onClick}>
+      <Icon name={icon} size={24} />
+    </button>
+  );
+}
+
+const HINT = 'nm_swiped';
+const seenHint = () => { try { return localStorage.getItem(HINT) === '1'; } catch { return true; } };
+
+/** Swipe up on the other person's video to meet someone new. The picture follows the finger. */
+function useSwipeUp(onSwipe) {
+  const start = useRef(null);
+  const move = (el, dy) => { el.style.translate = dy ? `0 ${dy}px` : ''; };
+  return {
+    onTouchStart: (e) => {
+      const t = e.touches[0];
+      start.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null;
+    },
+    onTouchMove: (e) => {
+      if (!start.current) return;
+      const dy = e.touches[0].clientY - start.current.y;
+      const dx = Math.abs(e.touches[0].clientX - start.current.x);
+      move(e.currentTarget, dy < 0 && -dy > dx ? dy : 0);
+    },
+    onTouchEnd: (e) => {
+      if (!start.current) return;
+      const t = e.changedTouches[0];
+      const dy = start.current.y - t.clientY;
+      const dx = Math.abs(t.clientX - start.current.x);
+      start.current = null;
+      move(e.currentTarget, 0);
+      if (dy > 110 && dy > dx * 2) onSwipe();
+    },
+    onTouchCancel: (e) => { start.current = null; move(e.currentTarget, 0); },
+  };
 }
 
 function Setup({ search, setSearch, blurFirst, setBlurFirst, ready, onStart }) {
   const [text, setText] = useState(search.interests.join(', '));
   const interests = text.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).slice(0, 5);
   return (
-    <form className="setup-form" onSubmit={(e) => { e.preventDefault(); onStart(); }}>
+    <form className="setup-form glass" onSubmit={(e) => { e.preventDefault(); onStart(); }}>
       <h1>Who would you like to meet?</h1>
       <label>Topics<input value={text} maxLength={130} placeholder="music, cricket, cooking"
         onChange={(e) => { setText(e.target.value); setSearch({ ...search, interests: e.target.value.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).slice(0, 5) }); }} />
@@ -273,11 +334,11 @@ function Setup({ search, setSearch, blurFirst, setBlurFirst, ready, onStart }) {
   );
 }
 
-function Waiting({ online, search }) {
+function Waiting({ online, search, left }) {
   return (
     <div className="center">
-      <span className="dawn" aria-hidden="true" />
-      <p>Looking for someone{search.country ? ` in ${countryName(search.country)}` : ''}…</p>
+      <span className="orbit" aria-hidden="true"><i /><i /></span>
+      <p>{left || `Looking for someone${search.country ? ` in ${countryName(search.country)}` : ''}…`}</p>
       {online === 1 && <p className="dim">You're the only one online right now. Keep this open and we'll connect you when someone arrives.</p>}
       {waitingSponsor && (
         <a className="sponsor" href={waitingSponsor.url} target="_blank" rel="sponsored noopener noreferrer">
@@ -288,35 +349,34 @@ function Waiting({ online, search }) {
   );
 }
 
-function TextChat({ engine, messages, peer }) {
+const time = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' });
+const STATUS = { sent: 'Sent', delivered: 'Delivered', seen: 'Seen' };
+
+function TextChat({ engine, messages, peer, typing }) {
   const [text, setText] = useState('');
   const list = useRef(null);
-  useEffect(() => { list.current?.scrollTo(0, list.current.scrollHeight); }, [messages]);
+  useEffect(() => { list.current?.scrollTo(0, list.current.scrollHeight); }, [messages, typing]);
   return (
     <section className="text-chat" aria-label="Text chat">
       <ol ref={list} aria-live="polite">
-        {messages.map((m) => <li key={m.id} className={m.from}><span className="sr">{m.from === 'me' ? 'You' : peer?.name}: </span>{m.text}</li>)}
+        {messages.map((m) => (
+          <li key={m.id} className={m.from}>
+            <span className="sr">{m.from === 'me' ? 'You' : peer?.name}: </span>
+            {m.text}
+            <span className="meta">
+              {time.format(m.at)}
+              {m.from === 'me' && <span className={`tick ${m.status}`} title={STATUS[m.status]}><Icon name={m.status === 'sent' ? 'tick' : 'ticks'} size={16} /><span className="sr">{STATUS[m.status]}</span></span>}
+            </span>
+          </li>
+        ))}
+        {typing && <li className="them typing"><span className="sr">{peer?.name} is typing</span><i /><i /><i /></li>}
       </ol>
       <form onSubmit={(e) => { e.preventDefault(); engine.say(text); setText(''); }}>
-        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} disabled={!peer}
-          placeholder={peer ? `Write to ${peer.name}` : 'Chat opens when you meet someone'} aria-label="Message" autoComplete="off" />
-        <button disabled={!peer || !text.trim()}>Send</button>
+        <input className="glass" value={text} maxLength={500} disabled={!peer}
+          onChange={(e) => { setText(e.target.value); if (e.target.value) engine.typing(); }}
+          placeholder={peer ? `Message ${peer.name}` : 'Messages open when you meet someone'} aria-label="Message" autoComplete="off" enterKeyHint="send" />
+        <button className="send" disabled={!peer || !text.trim()} aria-label="Send"><Icon name="send" /></button>
       </form>
     </section>
   );
-}
-
-const PATHS = {
-  mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
-  micOff: 'M9 9v3a3 3 0 0 0 5 2.2M15 11V6a3 3 0 0 0-5.7-1.3M5 11a7 7 0 0 0 11 5.7M19 11a7 7 0 0 1-.6 2.8M12 18v3M4 4l16 16',
-  cam: 'M4 7h10a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM15 11l6-3v8l-6-3',
-  camOff: 'M9 7h5a1 1 0 0 1 1 1v5M15 16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1M15 11l6-3v8M4 4l16 16',
-  flip: 'M4 9a8 8 0 0 1 14-3l2 2M20 4v4h-4M20 15a8 8 0 0 1-14 3l-2-2M4 20v-4h4',
-  next: 'M5 5l8 7-8 7zM13 5l8 7-8 7z',
-  stop: 'M6 6h12v12H6z',
-  block: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM6 6l12 12',
-  flag: 'M5 21V4M5 4h13l-3 4 3 4H5',
-};
-function Icon({ name }) {
-  return <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PATHS[name]} /></svg>;
 }

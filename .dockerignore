@@ -1,0 +1,6 @@
+**/node_modules
+**/dist
+**/target
+**/.env
+**/.git
+backend/src/main/resources/static

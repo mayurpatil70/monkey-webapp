@@ -1,0 +1,34 @@
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: native
+  compression:
+    enabled: true
+  shutdown: graceful
+
+spring:
+  application:
+    name: noonmoon
+  flyway:
+    # The Neon database already has the V1 tables, so Flyway records V1 as done and starts from V2.
+    # On an empty database it still runs V1 as normal.
+    baseline-on-migrate: true
+    baseline-version: 1
+
+app:
+  # Paste the connection string exactly as Neon shows it (postgresql://user:pass@host/db?...).
+  database-url: ${DATABASE_URL:postgresql://postgres:postgres@localhost:5432/noonmoon}
+  # Every address the site is opened from, comma separated. Anything else is refused.
+  origins: ${APP_ORIGINS:http://localhost:5173,http://localhost:8080}
+  # Must be true on https (production). False only for http://localhost.
+  secure-cookie: ${SECURE_COOKIE:false}
+  # Header holding the visitor's real IP, if your host sits behind Cloudflare: CF-Connecting-IP
+  client-ip-header: ${CLIENT_IP_HEADER:}
+  # Two-letter country codes that may not use the service, comma separated.
+  blocked-countries: ${BLOCKED_COUNTRIES:}
+  support-email: ${SUPPORT_EMAIL:support@example.com}
+  retention-days: ${RETENTION_DAYS:180}
+  turn:
+    key-id: ${CLOUDFLARE_TURN_KEY_ID:}
+    api-token: ${CLOUDFLARE_TURN_API_TOKEN:}
+    # true = strangers never see each other's IP address. Needs the two TURN values above.
+    relay-only: ${RELAY_ONLY:false}

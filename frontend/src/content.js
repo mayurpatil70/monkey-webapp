@@ -78,7 +78,7 @@ Some office, school and hotel networks block video calls. Try mobile data or ano
 
 ## Why was my account paused?
 
-Several people reported it, or a moderator found that a rule was broken. If you think this is a mistake, write to ${site.supportEmail} from the email address on your account.
+Several people reported it, or a moderator found that a rule was broken. If you think this is a mistake, try to log in and choose Send an appeal.
 
 ## How do I delete my account?
 
@@ -99,7 +99,8 @@ We don't record or store video, audio or text chat. Video and audio are encrypte
 - Your account: email, a protected form of your password, name, date of birth, country and topics
 - Records of use: when you joined and logged in, your IP address, and which accounts were in a call together and when
 - Reports: the reason, any note, and one picture if the person reporting chose to attach it
-- One cookie that keeps you logged in
+- Two cookies: one keeps you logged in, and one holds a random number that identifies your browser for a year. The second helps us notice banned people signing up again
+- Appeals: what you write to us if you disagree with a decision
 
 ## What the other person sees
 
@@ -108,6 +109,10 @@ Your name, your country, your local time and any topic you both chose. Never you
 ## Why we keep it, and how long
 
 We use this information to run the service, keep people safe and meet legal duties. Call records, reports and deleted accounts are erased after 180 days, unless the law requires us to keep them longer. We give information to the police or a court when the law requires it.
+
+## Companies that help us
+
+Neon stores our database. Resend delivers our emails, so it receives your name and email address. Cloudflare relays calls and checks that new accounts are created by people, so it receives your IP address.
 
 ## Ads
 
@@ -137,7 +142,7 @@ You are responsible for what you show, say and send. You must follow the communi
 
 ## What we may do
 
-We may end calls, remove content, and pause or close accounts that break these terms. We may report serious matters to the police. You can appeal by writing to ${site.supportEmail}.
+We may end calls, remove content, and pause or close accounts that break these terms. We may report serious matters to the police. You can appeal from the log in page.
 
 ## What we don't promise
 

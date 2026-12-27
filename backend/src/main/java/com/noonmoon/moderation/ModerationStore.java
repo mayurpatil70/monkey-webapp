@@ -13,6 +13,8 @@ public class ModerationStore {
     public record ReportRow(String id, String reportedId, String reportedName, String reportedStatus, String source,
                             String reason, String details, boolean hasSnapshot, String createdAt, int openAgainst) {}
 
+    public record FlagRow(String userId, String name, String country, String flag, String createdAt) {}
+
     private final JdbcTemplate db;
 
     public ModerationStore(JdbcTemplate db) {
@@ -49,7 +51,7 @@ public class ModerationStore {
     }
 
     public boolean clear(UUID user) {
-        return db.update("UPDATE users SET status = 'ACTIVE', suspended_until = NULL"
+        return db.update("UPDATE users SET status = 'ACTIVE', suspended_until = NULL, flag = NULL"
                 + " WHERE id = ? AND status <> 'DELETED'", user) == 1;
     }
 
@@ -75,6 +77,14 @@ public class ModerationStore {
                         instant(rs.getTimestamp("created_at")), rs.getInt("open_against")));
     }
 
+    /** New accounts that share a device or network with someone banned or paused. */
+    public List<FlagRow> flagged() {
+        return db.query("SELECT id, display_name, country, flag, created_at FROM users"
+                        + " WHERE flag IS NOT NULL AND status = 'ACTIVE' ORDER BY flag = 'DEVICE' DESC, created_at DESC LIMIT 100",
+                (rs, n) -> new FlagRow(rs.getString("id"), rs.getString("display_name"), rs.getString("country"),
+                        rs.getString("flag"), instant(rs.getTimestamp("created_at"))));
+    }
+
     public Optional<byte[]> snapshot(UUID reportId) {
         return db.query("SELECT snapshot FROM reports WHERE id = ? AND snapshot IS NOT NULL",
                 (rs, n) -> rs.getBytes("snapshot"), reportId).stream().findFirst();
@@ -84,11 +94,13 @@ public class ModerationStore {
         return db.queryForMap("SELECT (SELECT count(*) FROM users WHERE status = 'ACTIVE') AS users,"
                 + " (SELECT count(*) FROM users WHERE created_at > now() - interval '24 hours') AS signups,"
                 + " (SELECT count(*) FROM matches WHERE started_at > now() - interval '24 hours') AS calls,"
-                + " (SELECT count(*) FROM reports WHERE status = 'OPEN') AS reports");
+                + " (SELECT count(*) FROM reports WHERE status = 'OPEN') AS reports,"
+                + " (SELECT count(*) FROM appeals WHERE status = 'OPEN') AS appeals");
     }
 
     public void purge(int days) {
         db.update("DELETE FROM sessions WHERE expires_at < now()");
+        db.update("DELETE FROM email_tokens WHERE expires_at < now()");
         db.update("DELETE FROM matches WHERE started_at < now() - ? * interval '1 day'", days);
         db.update("DELETE FROM users WHERE status = 'DELETED' AND deleted_at < now() - ? * interval '1 day'", days);
     }

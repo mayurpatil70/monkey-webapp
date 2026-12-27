@@ -107,7 +107,8 @@ input:not([type='checkbox'], [type='radio']), select, textarea { width: 100%; mi
 .admin dd { margin: 0; font: 700 1.8rem/1.2 var(--display); font-variant-numeric: tabular-nums; }
 .admin ul { list-style: none; margin: 0; padding: 0; }
 .admin li { display: grid; gap: 0.75rem; justify-items: start; padding: 1.5rem 0; border-top: 1px solid var(--line); }
-.admin li h2 { font-size: 1.3rem; }
+.admin > h2 { font-size: 1.7rem; margin-top: 1rem; }
+.admin li h3 { font-size: 1.3rem; }
 .admin blockquote { margin: 0; padding: 0.6rem 0.9rem; background: #e4edf5; border-radius: 0.5rem; overflow-wrap: anywhere; }
 .admin li img { width: 20rem; border-radius: 0.5rem; }
 

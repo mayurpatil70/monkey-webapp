@@ -51,7 +51,10 @@ UPDATE users SET role = 'ADMIN' WHERE email = 'you@example.com';
 - Fill in `frontend/src/site.js` and have a lawyer check `frontend/src/content.js`
 - Set up TURN and `RELAY_ONLY=true`
 - Decide who reviews reports, every day
-- Add email verification and password reset. Neither is built yet, because both need an email provider
+- Set `RESEND_API_KEY` and `MAIL_FROM`. They turn on email verification and password reset. On your own computer,
+  without them, the password reset link appears in the server's log
+- Set the two `TURNSTILE_...` values to stop automated sign-ups
+- Choose an age check provider for countries that require one. This isn't built yet
 
 ## Ads
 
@@ -73,4 +76,5 @@ Ads show only on the home page and guides. Keep **Auto ads off** in AdSense. Goo
 
 ## Changing the database later
 
-Never edit `V1__init.sql` after the first run. Add `V2__what_changed.sql` beside it.
+Never edit a `V..` file after it has run. Add the next number beside it, such as `V3__what_changed.sql`. The server
+runs new files by itself when it starts.

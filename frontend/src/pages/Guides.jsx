@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Link, useParams } from 'react-router';
 import AdSlot from '../AdSlot.jsx';
+import Icon from '../Icon.jsx';
 import { guides } from '../content.js';
 import Page, { Body } from './Page.jsx';
 
@@ -9,9 +10,9 @@ export function Guides() {
   return (
     <section className="guide-list">
       <h1>Guides</h1>
-      <ul>
+      <ul className="rows">
         {guides.map((g) => (
-          <li key={g.slug}><Link to={`/guides/${g.slug}`}><h2>{g.title}</h2><p>{g.summary}</p></Link></li>
+          <li key={g.slug}><Link to={`/guides/${g.slug}`}><div><h2>{g.title}</h2><p>{g.summary}</p></div><Icon name="chevron" size={18} /></Link></li>
         ))}
       </ul>
     </section>

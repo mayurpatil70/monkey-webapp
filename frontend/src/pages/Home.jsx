@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import AdSlot from '../AdSlot.jsx';
-import { useLocalMinutes } from '../SkyStrip.jsx';
-import { clock, minutesNow, skyAt } from '../sky.js';
+import Icon from '../Icon.jsx';
+import { ClockFace } from '../LocalTime.jsx';
+import { minutesNow } from '../sky.js';
 import { api } from '../api.js';
 import { site } from '../site.js';
 import { guides } from '../content.js';
@@ -31,27 +32,6 @@ function farthest() {
   return PLACES.reduce((best, p) => (gap(p) > gap(best) ? p : best));
 }
 
-function Window({ label, utcOffset }) {
-  const minutes = useLocalMinutes(utcOffset);
-  const sky = skyAt(minutes);
-  return (
-    <div
-      className={`pane ${sky.day ? 'day' : 'night'}`}
-      style={{ background: `linear-gradient(${sky.top}, ${sky.low})` }}
-    >
-      <span
-        className="orb"
-        style={{ left: `${12 + sky.along * 70}%`, top: `${12 + (1 - Math.sin(sky.along * Math.PI)) * 42}%` }}
-      />
-      <span className="hill" />
-      <p>
-        <b>{clock(minutes)}</b>
-        {label}
-      </p>
-    </div>
-  );
-}
-
 export default function Home() {
   const [there] = useState(farthest);
   const [online, setOnline] = useState(null);
@@ -77,18 +57,18 @@ export default function Home() {
             Free. Adults 18+ only.{online >= 10 ? ` ${online} people online now.` : ''}
           </p>
         </div>
-        <div className="panes" aria-hidden="true">
-          <Window label="where you are" utcOffset={-new Date().getTimezoneOffset()} />
-          <Window label={`in ${there[0]}`} utcOffset={offsetOf(there[1])} />
+        <div className="clocks">
+          <ClockFace label="where you are" utcOffset={-new Date().getTimezoneOffset()} />
+          <ClockFace label={`in ${there[0]}`} utcOffset={offsetOf(there[1])} />
         </div>
       </section>
 
       <section className="steps">
         <h2>How a call starts</h2>
-        <ol>
-          <li><h3>Allow your camera and mic</h3><p>Your browser asks first. Nothing turns on until you say yes, and you see yourself before anyone else does.</p></li>
-          <li><h3>Pick a topic or a country</h3><p>Add things you like and we look for someone who shares one. Or leave it open to anyone.</p></li>
-          <li><h3>Say hello</h3><p>You see their first name, country and local time. New faces start blurred until you choose to look.</p></li>
+        <ol className="rows">
+          <li><span className="tile blue"><Icon name="cam" /></span><div><h3>Allow your camera and mic</h3><p>Your browser asks first. You see yourself before anyone else does.</p></div></li>
+          <li><span className="tile green"><Icon name="tag" /></span><div><h3>Pick a topic or a country</h3><p>We look for someone who shares it. Or leave it open to anyone.</p></div></li>
+          <li><span className="tile yellow"><Icon name="chat" /></span><div><h3>Say hello, or skip</h3><p>Talk or type. Swipe up on your phone, or press Next, to meet someone new.</p></div></li>
         </ol>
       </section>
 
@@ -105,9 +85,9 @@ export default function Home() {
 
       <section className="guide-list">
         <h2>Better first conversations</h2>
-        <ul>
+        <ul className="rows">
           {guides.slice(0, 3).map((g) => (
-            <li key={g.slug}><Link to={`/guides/${g.slug}`}><h3>{g.title}</h3><p>{g.summary}</p></Link></li>
+            <li key={g.slug}><Link to={`/guides/${g.slug}`}><div><h3>{g.title}</h3><p>{g.summary}</p></div><Icon name="chevron" size={18} /></Link></li>
           ))}
         </ul>
       </section>

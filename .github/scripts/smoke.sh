@@ -21,7 +21,7 @@ for db in fresh prepared; do
     DATABASE_URL=$url APP_ORIGINS=$U java -jar backend/target/noonmoon.jar > "app-$db.log" 2>&1 &
   else
     # Render gives the service its own address in this variable
-    docker run --rm --name app --network host --memory 512m -e DATABASE_URL="$url" -e RENDER_EXTERNAL_URL=$U noonmoon > "app-$db.log" 2>&1 &
+    docker run --rm --name app --network host --memory 512m -e DATABASE_URL="$url" -e RENDER_EXTERNAL_URL=$U -e PORT=8080 noonmoon > "app-$db.log" 2>&1 &
   fi
   pid=$!
   for _ in $(seq 60); do curl -sf $U/api/health > /dev/null && break; sleep 1; done

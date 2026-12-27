@@ -34,14 +34,14 @@ jobs:
       - name: Build the website
         working-directory: frontend
         run: |
-          npm ci
-          npm run build
+          bash ../.github/scripts/report.sh npm ci
+          bash ../.github/scripts/report.sh npm run build
           mkdir -p ../backend/src/main/resources/static
           cp -r dist/. ../backend/src/main/resources/static/
       - name: Build and test the server
         working-directory: backend
-        run: mvn -B -ntp package
+        run: bash ../.github/scripts/report.sh sh -c 'mvn -B -ntp package || { sleep 15; mvn -B -ntp -U package; }'
       - name: Build the Docker image
-        run: docker build -q -t noonmoon .
+        run: bash .github/scripts/report.sh docker build --progress=plain -t noonmoon .
       - name: Start the real application and check it
         run: bash .github/scripts/smoke.sh

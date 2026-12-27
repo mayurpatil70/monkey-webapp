@@ -12,10 +12,11 @@ RUN npm run build
 FROM maven:3.9-eclipse-temurin-21 AS server
 WORKDIR /app
 COPY backend/pom.xml ./
-RUN mvn -q -B dependency:go-offline
+# Maven's download site sometimes fails for a moment, so try again before giving up.
+RUN mvn -q -B dependency:go-offline || (sleep 15 && mvn -q -B -U dependency:go-offline) || (sleep 45 && mvn -q -B -U dependency:go-offline)
 COPY backend/src ./src
 COPY --from=web /web/dist ./src/main/resources/static
-RUN mvn -q -B package
+RUN mvn -q -B package || (sleep 15 && mvn -q -B -U package)
 
 FROM eclipse-temurin:21-jre
 RUN useradd --system app
